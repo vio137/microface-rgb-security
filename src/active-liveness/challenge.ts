@@ -48,8 +48,8 @@ export class ChallengeSession {
   constructor(
     now: number,
     readonly count = 3,
-    readonly windowMs = 8000,
-    readonly sessionMaxMs = 60000,
+    readonly windowMs = 12000,
+    readonly sessionMaxMs = 150000,
     rng: Crypto = globalThis.crypto
   ) {
     this.nonce = secureNonce(16, rng);
@@ -67,10 +67,21 @@ export class ChallengeSession {
 
   current(): Challenge | null { return this.items[this.next] ?? null; }
 
-  isExpired(now: number): boolean {
+  isExpired(now: number): boolean { return this.windowExpired(now) || this.sessionExpired(now); }
+
+  /** The per-challenge response window ran out (the whole attempt may still be alive). */
+  windowExpired(now: number): boolean {
     const c = this.current();
-    if (!c || c.expiresAt === null) return now > this.createdAt + this.sessionMaxMs;
-    return now > c.expiresAt;
+    return !!c && c.expiresAt !== null && now > c.expiresAt;
+  }
+
+  /** The absolute cap for the whole attempt ran out. */
+  sessionExpired(now: number): boolean { return now > this.createdAt + this.sessionMaxMs; }
+
+  /** Put the current challenge back to un-issued so the engine can re-issue it with a fresh window. */
+  resetCurrent(): void {
+    const c = this.current();
+    if (c) { c.issuedAt = null; c.expiresAt = null; }
   }
 
   get done(): boolean { return this.next >= this.items.length; }

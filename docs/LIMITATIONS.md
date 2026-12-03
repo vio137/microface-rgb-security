@@ -12,3 +12,6 @@
 - WebAuthn is a local demo with no server verification.
 - Deferred downloads (about 13 MB raw for one wasm variant plus model) are heavy for low-end phones.
 - Active liveness rejects a one-frame jump only when frames arrive faster than about 70 ms apart (>14 FPS). On slower cameras a fast real move can skip the intermediate frame, so it is accepted but needs a doubled hold. A frame-injection attacker can therefore avoid the trajectory check by presenting frames slower than that; the other checks (random order, expiry, hold, PAD, temporal) still apply.
+
+## Active challenge pacing (updated 2026-12-03)
+Each prompted step allows up to 3 attempts with a fresh 12-second window each, with a short pause before the next prompt (no back-to-back prompts). The whole attempt is still capped at 150 seconds, and the freshness checks are unchanged: random order, per-challenge expiry, single use, human-plausible reaction time and a gradual movement trajectory are all still enforced on every attempt. More forgiving for people, not more permissive for recordings.

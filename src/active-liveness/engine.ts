@@ -2,7 +2,7 @@ import type { ChallengeAction, Evidence, FrameSample } from '../core/types';
 import { evidence, unknown } from '../core/types';
 import { median } from '../core/util';
 import { browLevel, pitchIndex, rollDeg, smileLevel, yawIndex } from '../face/landmarks';
-import { ChallengeSession } from './challenge';
+import { Challenge, ChallengeSession } from './challenge';
 
 /** Thresholds are uncalibrated starting values: see docs/VALIDATION.md. */
 export const THRESH = { yaw: 0.07, pitch: 0.05, roll: 12, blink: 0.55, smile: 0.5, brow: 0.5 };
@@ -57,8 +57,14 @@ export class ActiveLivenessEngine {
   readonly results: StepResult[] = [];
   failed: string | null = null;
   started = false;
+  /** Attempts used on the current challenge (first try + retries). */
+  retries = 0;
+  /** No new prompt is issued before this time: the get-ready pause between prompts. */
+  readyUntil = 0;
+  /** Why the current challenge is being retried, or null on the first attempt. */
+  lastRetry: string | null = null;
 
-  constructor(readonly session: ChallengeSession, private minReactionMs = 150) {}
+  constructor(readonly session: ChallengeSession, private minReactionMs = 150, private maxAttempts = 3, private readyDelayMs = 1800) {}
 
   private fresh(): StepState {
     return { phase: 'release', trail: 0, holdStart: null, holdFrames: 0, onsetAt: null, peak: 0, wrongFrames: 0, coarse: false, restT: -1 };
@@ -86,8 +92,13 @@ export class ActiveLivenessEngine {
     if (this.failed || this.session.done || !this.baseline) return;
     const now = f.t;
     let ch = this.session.current();
-    if (!ch || ch.issuedAt === null) { ch = this.session.issueNext(now); this.st = this.fresh(); this.started = true; if (!ch) return; }
-    if (this.session.isExpired(now)) { this.fail(ch.seq, ch.action, 'expired'); return; }
+    if (!ch) return;
+    if (ch.issuedAt === null) {
+      if (now < this.readyUntil) return; // get-ready pause: never fire prompts back to back
+      ch = this.session.issueNext(now); this.st = this.fresh(); this.started = true; if (!ch) return;
+    }
+    if (this.session.sessionExpired(now)) { this.fail(ch.seq, ch.action, 'expired'); return; }
+    if (this.session.windowExpired(now)) { this.attempt(ch, now, 'expired'); return; }
 
     const lvl = actionLevel(ch.action, f, this.baseline);
     const s = this.st;
@@ -99,7 +110,7 @@ export class ActiveLivenessEngine {
         if (other === ch.action) continue;
         if (actionLevel(other, f, this.baseline) > 1.6 && lvl < 0.4) s.wrongFrames++;
       }
-      if (s.wrongFrames >= 4) { this.fail(ch.seq, ch.action, 'wrong-action'); return; }
+      if (s.wrongFrames >= 8) { this.attempt(ch, now, 'wrong-action'); return; }
     }
 
     if (s.phase === 'release') {
@@ -109,7 +120,7 @@ export class ActiveLivenessEngine {
     }
     if (s.phase === 'armed') {
       if (lvl <= 0.4) s.restT = now;
-      if (lvl > 0.4) { s.phase = 'rising'; s.onsetAt = now; s.trail = lvl < 1 ? 1 : 0; if (now - (ch.issuedAt ?? now) < this.minReactionMs) { this.fail(ch.seq, ch.action, 'too-fast'); return; } }
+      if (lvl > 0.4) { s.phase = 'rising'; s.onsetAt = now; s.trail = lvl < 1 ? 1 : 0; if (now - (ch.issuedAt ?? now) < this.minReactionMs) { this.attempt(ch, now, 'too-fast'); return; } }
       return;
     }
     if (s.phase === 'rising') {
@@ -118,7 +129,7 @@ export class ActiveLivenessEngine {
         // require a gradual ramp (>= 1 intermediate frame between rest and the target), not a one-frame jump
         // Frame-rate independent: either an intermediate frame was seen, or the move from rest to target took
         // at least MIN_RAMP_MS of real time. A genuine fast move on a ~12 FPS camera can skip the intermediate frame.
-        if (s.trail < 1 && now - s.restT < MIN_RAMP_MS) { this.fail(ch.seq, ch.action, 'no-trajectory'); return; }
+        if (s.trail < 1 && now - s.restT < MIN_RAMP_MS) { this.attempt(ch, now, 'no-trajectory'); return; }
         s.coarse = s.trail < 1; s.phase = 'holding'; s.holdStart = now; s.holdFrames = 1;
       } else s.trail++;
       return;
@@ -129,14 +140,26 @@ export class ActiveLivenessEngine {
         const needMs = 120 * (s.coarse ? 2 : 1);
         if (s.holdFrames >= (s.coarse ? 3 : 2) && now - (s.holdStart ?? now) >= needMs) {
           const r = this.session.complete(this.session.nonce, ch.seq, ch.action, now);
-          if (!r.ok) { this.fail(ch.seq, ch.action, r.reason); return; }
+          if (!r.ok) { this.attempt(ch, now, r.reason); return; }
           this.results.push({ seq: ch.seq, action: ch.action, ok: true, reason: 'done', onsetMs: (s.onsetAt ?? now) - (ch.issuedAt ?? now), peak: s.peak });
           this.st = this.fresh();
-          // issue the next challenge right away; its first phase waits for release
-          this.session.issueNext(now);
+          this.retries = 0;
+          this.lastRetry = null;
+          this.readyUntil = now + this.readyDelayMs; // pause so the user can read and reset before the next prompt
         }
       } else { s.phase = 'rising'; s.holdFrames = 0; }
     }
+  }
+
+  /** One attempt missed: record it, then re-issue the same challenge with a fresh window; only fail after maxAttempts. */
+  private attempt(ch: Challenge, now: number, reason: string): void {
+    this.retries++;
+    if (this.retries >= this.maxAttempts) { this.fail(ch.seq, ch.action, reason); return; }
+    this.results.push({ seq: ch.seq, action: ch.action, ok: false, reason });
+    this.lastRetry = reason;
+    this.session.resetCurrent();
+    this.st = this.fresh();
+    this.readyUntil = now + 1200; // short breather, then the same prompt comes back
   }
 
   private fail(seq: number, action: ChallengeAction, reason: string): void {

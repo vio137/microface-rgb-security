@@ -251,7 +251,11 @@ export class Session {
         if (cur && cur.issuedAt !== null) {
           const left = Math.max(0, Math.ceil(((cur.expiresAt ?? t) - t) / 1000));
           this.hooks.challenge(`${ACTION_TEXT[cur.action]}`, cur.seq + 1, s.items.length);
-          this.hooks.phase(`Challenge ${cur.seq + 1} of ${s.items.length}`, `Do it now. Expires in ${left}s. Start from a neutral face.`);
+          this.hooks.phase(`Step ${cur.seq + 1} of ${s.items.length}`, a.lastRetry !== null
+            ? `No problem, one more try: ${ACTION_TEXT[cur.action]}. You have ${left}s.`
+            : `${ACTION_TEXT[cur.action]}. Take your time, you have ${left}s. Start relaxed, facing the camera.`);
+        } else if (!s.done && !a.failed) {
+          this.hooks.phase('Get ready', 'Next instruction in a moment. Relax and face the camera.');
         }
         if (a.failed || s.done) {
           this.hooks.challenge(null, 0, 0);
