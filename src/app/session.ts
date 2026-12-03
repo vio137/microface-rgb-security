@@ -12,8 +12,7 @@ import { REGION_NAMES, regionBoxes } from '../face/landmarks';
 import { IdentityEngine } from '../identity/engine';
 import { alignedCrop } from '../identity/align';
 import { IdentityRegistry, meanEmbedding, type EnrollResult, type IdentifyResult } from '../identity/registry';
-import type { SFaceModel } from '../identity/sface';
-import type { StudentModel } from '../identity/student';
+import type { RemoteIdentityModel } from '../identity/remote';
 import { PADLiteEngine } from '../pad/engine';
 import { PassiveLivenessEngine } from '../passive-liveness/engine';
 import { decide, type Decision, type RiskInput } from '../risk/engine';
@@ -68,7 +67,7 @@ export class Session {
   private full = document.createElement('canvas'); private crop = document.createElement('canvas');
   private fctx: CanvasRenderingContext2D; private cctx: CanvasRenderingContext2D;
   video: HTMLVideoElement;
-  private model: SFaceModel | StudentModel; private registry: IdentityRegistry;
+  private model: RemoteIdentityModel; private registry: IdentityRegistry;
   private alignCv = document.createElement('canvas');
   private srcCv = document.createElement('canvas'); private sctx: CanvasRenderingContext2D | null = null;
   private curAligned: ImageData | null = null;
@@ -80,7 +79,7 @@ export class Session {
 
   constructor(
     private cfg: SessionConfig, private hooks: Hooks, video: HTMLVideoElement, private perf: PerfStats, _identity: IdentityEngine,
-    _storage: SecureStorageEngine, shared: { lmk: LandmarkEngine; worker: AnalysisWorkerHost; model: SFaceModel | StudentModel; registry: IdentityRegistry }
+    _storage: SecureStorageEngine, shared: { lmk: LandmarkEngine; worker: AnalysisWorkerHost; model: RemoteIdentityModel; registry: IdentityRegistry }
   ) {
     this.video = video; this.lmk = shared.lmk; this.worker = shared.worker; this.model = shared.model; this.registry = shared.registry;
     this.full.width = FULL_W; this.full.height = FULL_H; this.crop.width = CROP; this.crop.height = CROP;
