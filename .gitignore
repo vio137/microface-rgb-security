@@ -1,0 +1,8 @@
+node_modules/
+dist/
+coverage/
+public/models/*.task
+public/mediapipe/
+*.log
+.env*
+.DS_Store
