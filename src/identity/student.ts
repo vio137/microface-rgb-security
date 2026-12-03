@@ -38,14 +38,27 @@ export class StudentModel {
   private inName = '';
   get ready(): boolean { return this.sess !== null; }
 
+  ep: 'webgpu' | 'wasm' = 'wasm';
+
   async init(base: string, file = 'models/student3_int8.onnx'): Promise<void> {
     if (this.sess) return;
     const t0 = performance.now();
     const ort = await import('onnxruntime-web/wasm');
     ort.env.wasm.wasmPaths = `${base}ort/`;
-    ort.env.wasm.numThreads = 1;
+    ort.env.wasm.numThreads = 1; // GitHub Pages cannot set COOP/COEP, so no SharedArrayBuffer threads; SIMD is on by default
     ort.env.wasm.proxy = false;
-    this.sess = await ort.InferenceSession.create(`${base}${file}`, { executionProviders: ['wasm'], graphOptimizationLevel: 'all' });
+    const url = `${base}${file}`;
+    try {
+      if (typeof navigator !== 'undefined' && 'gpu' in navigator) {
+        this.sess = await ort.InferenceSession.create(url, { executionProviders: ['webgpu'], graphOptimizationLevel: 'all' });
+        this.ep = 'webgpu';
+      } else {
+        throw new Error('no webgpu');
+      }
+    } catch {
+      this.sess = await ort.InferenceSession.create(url, { executionProviders: ['wasm'], graphOptimizationLevel: 'all' });
+      this.ep = 'wasm';
+    }
     this.ort = ort;
     this.inName = this.sess.inputNames[0];
     this.initMs = performance.now() - t0;
