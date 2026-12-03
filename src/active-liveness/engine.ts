@@ -7,6 +7,9 @@ import { ChallengeSession } from './challenge';
 /** Thresholds are uncalibrated starting values: see docs/VALIDATION.md. */
 export const THRESH = { yaw: 0.07, pitch: 0.05, roll: 12, blink: 0.55, smile: 0.5, brow: 0.5 };
 
+/** Minimum real time from the last at-rest frame to reaching the target (a one-frame teleport is rejected). */
+export const MIN_RAMP_MS = 70;
+
 export interface Baseline { yaw: number; pitch: number; roll: number }
 
 export function poseOf(f: FrameSample): { yaw: number; pitch: number; roll: number } | null {
@@ -40,6 +43,8 @@ interface StepState {
   onsetAt: number | null;
   peak: number;
   wrongFrames: number;
+  coarse: boolean;     // reached target without an intermediate frame (slow camera): demands a longer hold
+  restT: number;       // time of the last frame still at rest (level <= 0.4)
 }
 
 /**
@@ -57,7 +62,7 @@ export class ActiveLivenessEngine {
   constructor(readonly session: ChallengeSession, private minReactionMs = 150) {}
 
   private fresh(): StepState {
-    return { phase: 'release', trail: 0, holdStart: null, holdFrames: 0, onsetAt: null, peak: 0, wrongFrames: 0 };
+    return { phase: 'release', trail: 0, holdStart: null, holdFrames: 0, onsetAt: null, peak: 0, wrongFrames: 0, coarse: false, restT: -1 };
   }
 
   get hasBaseline(): boolean { return this.baseline !== null; }
@@ -99,10 +104,12 @@ export class ActiveLivenessEngine {
     }
 
     if (s.phase === 'release') {
+      s.restT = now;
       if (lvl < 0.4) s.phase = 'armed';
       return;
     }
     if (s.phase === 'armed') {
+      if (lvl <= 0.4) s.restT = now;
       if (lvl > 0.4) { s.phase = 'rising'; s.onsetAt = now; s.trail = lvl < 1 ? 1 : 0; if (now - (ch.issuedAt ?? now) < this.minReactionMs) { this.fail(ch.seq, ch.action, 'too-fast'); return; } }
       return;
     }
@@ -110,16 +117,18 @@ export class ActiveLivenessEngine {
       if (lvl < 0.25) { s.phase = 'armed'; s.trail = 0; return; }
       if (lvl >= 1) {
         // require a gradual ramp (>= 1 intermediate frame between rest and the target), not a one-frame jump
-        if (s.trail < 1) { this.fail(ch.seq, ch.action, 'no-trajectory'); return; }
-        s.phase = 'holding'; s.holdStart = now; s.holdFrames = 1;
+        // Frame-rate independent: either an intermediate frame was seen, or the move from rest to target took
+        // at least MIN_RAMP_MS of real time. A genuine fast move on a ~12 FPS camera can skip the intermediate frame.
+        if (s.trail < 1 && now - s.restT < MIN_RAMP_MS) { this.fail(ch.seq, ch.action, 'no-trajectory'); return; }
+        s.coarse = s.trail < 1; s.phase = 'holding'; s.holdStart = now; s.holdFrames = 1;
       } else s.trail++;
       return;
     }
     if (s.phase === 'holding') {
       if (lvl >= 1) {
         s.holdFrames++;
-        const needMs = ch.action === 'close_eyes' ? 250 : 120;
-        if (s.holdFrames >= 2 && now - (s.holdStart ?? now) >= needMs) {
+        const needMs = (ch.action === 'close_eyes' ? 250 : 120) * (s.coarse ? 2 : 1);
+        if (s.holdFrames >= (s.coarse ? 3 : 2) && now - (s.holdStart ?? now) >= needMs) {
           const r = this.session.complete(this.session.nonce, ch.seq, ch.action, now);
           if (!r.ok) { this.fail(ch.seq, ch.action, r.reason); return; }
           this.results.push({ seq: ch.seq, action: ch.action, ok: true, reason: 'done', onsetMs: (s.onsetAt ?? now) - (ch.issuedAt ?? now), peak: s.peak });
