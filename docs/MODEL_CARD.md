@@ -12,7 +12,7 @@ self-supervised signals. It is designed to replace the two shipped models
 
 | Output | Shape | What it is | Teacher / supervision |
 | --- | --- | --- | --- |
-| emb | 512 | L2-normalized identity embedding | SFace (opencv_zoo, Apache-2.0) |
+| emb | 128 | L2-normalized identity embedding | SFace (opencv_zoo, Apache-2.0) |
 | lm | 478x3 | Face-mesh landmarks, normalized coords | MediaPipe FaceLandmarker |
 | pad | 3 | Anti-spoof probs [fake_a, real, fake_b] | MiniFASNet (see license note) on synthetic spoofs |
 | qual | 1 | Face-quality score in [0,1] | Self-supervised degradation strength |

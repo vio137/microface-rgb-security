@@ -31,7 +31,7 @@ Open the live URL over HTTPS, go to Camera, allow the camera, follow the prompte
 ## Unified distilled model (in progress)
 `distill/train.ipynb` + `distill/train_v2.ipynb` train a single small model (MobileNetV3-Small, ~4 MB int8)
 from scratch on FairFace (CC BY 4.0), distilled from MediaPipe FaceLandmarker, SFace, YuNet (MIT),
-MiniFASNet and Depth Anything V2 Small (Apache-2.0). Eight outputs in one ONNX file: identity
+MiniFASNet and Depth Anything V2 Small (Apache-2.0). Eight outputs in one ONNX file: 128-d identity
 embedding, 478 landmarks, anti-spoof, face quality, detection, eye/gaze/mouth attributes, occlusion,
 relative depth. Ships behind the `mf.student=1` flag only if it measures within ~1-2 points of the
 SFace teacher on the same LFW protocol. See docs/MODEL_CARD.md.

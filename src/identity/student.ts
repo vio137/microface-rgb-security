@@ -2,7 +2,7 @@ type Ort = typeof import('onnxruntime-web/wasm');
 type Session = import('onnxruntime-web/wasm').InferenceSession;
 
 export interface StudentOutputs {
-  /** 512-d L2-normalized identity embedding (SFace-distilled). */
+  /** 128-d L2-normalized identity embedding (SFace-distilled). */
   emb: Float32Array;
   /** 478x3 landmarks in normalized image coords (MediaPipe-distilled). */
   lm: Float32Array;
@@ -31,7 +31,7 @@ export interface StudentOutputs {
 export class StudentModel {
   readonly id = 'microface/student3-int8';
   readonly version = '1';
-  readonly dim = 512;
+  readonly dim = 128;
   initMs = 0;
   private sess: Session | null = null;
   private ort: Ort | null = null;

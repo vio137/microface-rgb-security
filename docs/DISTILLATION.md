@@ -8,14 +8,13 @@ training cell resumes from the latest checkpoint.
 ## Stage 1 - teachers label FairFace (train.ipynb cell 3)
 
 97,698 FairFace images (86,744 train + 10,954 val, CC BY 4.0) are labeled by the actual shipped
-teachers: SFace int8 (512-d... note: the int8 opencv_zoo build outputs 128-d; the notebook uses
-the model's own output) embedding per image, MediaPipe FaceLandmarker 478x3 landmarks per image
+teachers: SFace int8 (128-d) embedding per image, MediaPipe FaceLandmarker 478x3 landmarks per image
 (+ an ok flag when no face is found). Saved as `labels/NNNNNN.npz` parts of 4096 images.
 Measured pace on a Colab T4: ~5.1 min per 4096 images (CPU-bound landmark inference).
 
 ## Stage 2 - baseline student (train.ipynb cells 4-8)
 
-MobileNetV3-Small from scratch (no pretrained weights), heads: embedding (cosine loss) and
+MobileNetV3-Small from scratch (no pretrained weights), heads: 128-d embedding (cosine loss) and
 landmarks (smooth-L1, masked by ok). 15 epochs, batch 128, AdamW 3e-4, OneCycleLR, AMP.
 Eval: embedding cosine + landmark error vs teachers on held-out val; LFW verification
 (500 same + 500 impostor pairs, YuNet + alignCrop, same protocol as docs/VALIDATION.md).
