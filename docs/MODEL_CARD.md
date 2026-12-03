@@ -18,6 +18,8 @@ self-supervised signals. It is designed to replace the two shipped models
 | qual | 1 | Face-quality score in [0,1] | Self-supervised degradation strength |
 | det | 5 | Face objectness logit + bbox (cx,cy,w,h) | YuNet (MIT) on random-crop windows |
 | attr | 6 | EAR L/R, gaze x/y, mouth-open, smile | Geometry from MediaPipe landmarks |
+| occ | 4 | Occlusion probs [eyes, nose, mouth, other] | Self-supervised synthetic occlusions |
+| depth | 28x28 | Relative depth map (anti-spoof relief cue) | Depth Anything V2 Small, training-time only |
 
 ## Training data
 
@@ -56,6 +58,8 @@ Filled after training completes. Baselines for comparison: SFace teacher LFW 98.
 | det mean IoU / obj AUC | n/a | TBD |
 | qual Spearman | n/a | TBD |
 | attr per-dim correlation | n/a | TBD |
+| occ per-region accuracy | n/a | TBD |
+| depth teacher corr / flatness AUC | n/a | TBD |
 
 Ship rule: a head ships only if it measures no worse than its baseline.
 
@@ -68,6 +72,7 @@ Ship rule: a head ships only if it measures no worse than its baseline.
 | MediaPipe landmarker teacher | Apache-2.0 | google-ai-edge |
 | YuNet teacher | MIT | opencv_zoo |
 | MiniFASNet code | Apache-2.0 | minivision-ai |
+| Depth Anything V2 Small | Apache-2.0 (code + weights) | depth teacher, training-time only; weights never shipped |
 | MiniFASNet PRETRAINED WEIGHTS | UNCONFIRMED | weights ship inside the Apache-2.0 repo; an unanswered GitHub issue (#146) asks the author to confirm the weight license. Recorded here per the owner's instruction. If this matters for your use, re-train the pad head on your own labeled data or drop the head. |
 | LFW (eval only) | research benchmark | never shipped |
 

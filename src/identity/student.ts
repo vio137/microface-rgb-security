@@ -14,12 +14,16 @@ export interface StudentOutputs {
   det: Float32Array;
   /** attributes: [earL, earR, gazeX, gazeY, mouthOpen, smile]. */
   attr: Float32Array;
+  /** occlusion probs [eyes, nose, mouth, other] (sigmoid). */
+  occ: Float32Array;
+  /** 28x28 relative depth map (Depth-Anything-V2-Small-distilled). */
+  depth: Float32Array;
 }
 
 /**
  * MicroFace six-head distilled student (student3_int8.onnx), run with onnxruntime-web (WASM).
  * Input: 112x112 RGB face crop, normalized to [-1,1] (matching the training recipe).
- * Output order is fixed by distill/train_v2.ipynb: [emb, lm, pad, qual, det, attr].
+ * Output order is fixed by distill/train_v2.ipynb: [emb, lm, pad, qual, det, attr, occ, depth].
  *
  * Flag-gated: constructed only when the student model is enabled; SFace + MediaPipe remain
  * the default engines until the student passes the LFW bar in docs/MODEL_CARD.md.
@@ -70,16 +74,18 @@ export class StudentModel {
   dispose(): void { void this.sess?.release(); this.sess = null; }
 }
 
-/** Parse raw outputs in the fixed notebook order [emb, lm, pad, qual, det, attr]. */
+/** Parse raw outputs in the fixed notebook order [emb, lm, pad, qual, det, attr, occ, depth]. */
 export function parseOutputs(raw: Float32Array[]): StudentOutputs {
-  if (raw.length !== 6) throw new Error(`expected 6 outputs, got ${raw.length}`);
+  if (raw.length !== 8) throw new Error(`expected 8 outputs, got ${raw.length}`);
   const emb = l2(raw[0]);
   const lm = raw[1];
   const pad = softmax(raw[2]);
   const qual = sigmoid(raw[3][0]);
   const det = raw[4];
   const attr = raw[5];
-  return { emb, lm, pad, qual, det, attr };
+  const occ = raw[6].map(sigmoid) as Float32Array;
+  const depth = raw[7];
+  return { emb, lm, pad, qual, det, attr, occ, depth };
 }
 
 export function l2(v: Float32Array): Float32Array {
