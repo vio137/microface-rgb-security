@@ -1,0 +1,11 @@
+# Limitations
+- No face recognition: Identity UNAVAILABLE, MAXIMUM cannot PASS.
+- Heuristic, uncalibrated thresholds; no error rates measured.
+- PAD planarity only catches flat or affine-warped images, not a replayed video of a real head.
+- SceneLock A returns UNKNOWN with no response and FAIL only on an inverted response; SceneLock B never FAILs.
+- rPPG never FAILs and is never sufficient alone.
+- Not implemented: face-neck motion, rolling-shutter check, screen-boundary detection, trained deepfake model.
+- Capture integrity is a bypassable camera-label check.
+- Local encryption does not protect against a compromised browser or OS.
+- WebAuthn is a local demo with no server verification.
+- Deferred downloads (about 13 MB raw for one wasm variant plus model) are heavy for low-end phones.
