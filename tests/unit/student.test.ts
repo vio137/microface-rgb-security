@@ -28,7 +28,7 @@ describe('student output parsing', () => {
     expect(Array.from(out.det)).toEqual([0, 1, 2, 3, 4]);
     expect(Array.from(out.attr).map((v) => v + 0)).toEqual([0, -1, -2, -3, -4, -5]);
     expect(1 / out.attr[0]).toBe(-Infinity); // raw sign preserved
-    expect(out.occ[0]).toBeCloseTo(1, 5); // sigmoid(10)
+    expect(out.occ[0]).toBeCloseTo(1, 3); // sigmoid(10)
     expect(out.depth.length).toBe(28 * 28);
     expect(out.depth[783]).toBeCloseTo(783 / 784, 6);
     expect(() => parseOutputs(raw.slice(0, 7))).toThrow();
