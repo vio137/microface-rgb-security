@@ -26,7 +26,8 @@ describe('student output parsing', () => {
     const raw = [r(512, () => 0.1), r(478 * 3, () => 0), r(3, () => 0), r(1, () => 0), r(5, (i) => i), r(6, (i) => -i)];
     const out = parseOutputs(raw);
     expect(Array.from(out.det)).toEqual([0, 1, 2, 3, 4]);
-    expect(Array.from(out.attr)).toEqual([0, -1, -2, -3, -4, -5]);
+    expect(Array.from(out.attr).map((v) => v + 0)).toEqual([0, -1, -2, -3, -4, -5]);
+    expect(1 / out.attr[0]).toBe(-Infinity); // raw sign preserved
     expect(() => parseOutputs(raw.slice(0, 5))).toThrow();
   });
 
