@@ -23,7 +23,7 @@ function fakeWorker(): WorkerLike & { lastMsg: Record<string, unknown> | null } 
   return w;
 }
 
-const face = (): ImageData => new ImageData(112, 112);
+const face = (): ImageData => ({ data: new Uint8ClampedArray(112 * 112 * 4), width: 112, height: 112, colorSpace: "srgb" }) as ImageData;
 
 describe('RemoteIdentityModel', () => {
   it('init populates model info and sets ready', async () => {
