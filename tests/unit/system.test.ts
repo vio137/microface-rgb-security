@@ -10,7 +10,7 @@ import { features } from '../helpers';
 
 const e = (name: string, s: State): Evidence => evidence(name, s, s.toLowerCase());
 const all = (s: State, over: Partial<Record<keyof RiskInput, State>> = {}): RiskInput => {
-  const keys: (keyof RiskInput)[] = ['face', 'passive', 'active', 'pad', 'deepfake', 'rppg', 'scenelock', 'temporal', 'capture', 'identity'];
+  const keys: (keyof RiskInput)[] = ['face', 'passive', 'active', 'pad', 'deepfake', 'scenelock', 'temporal', 'capture', 'identity'];
   return Object.fromEntries(keys.map((k) => [k, e(k, over[k] ?? s)])) as unknown as RiskInput;
 };
 
@@ -38,9 +38,6 @@ describe('RiskEngine', () => {
     expect(decide(all('PASS'), 'MAXIMUM').state).toBe('PASS');
     expect(decide(all('PASS', { scenelock: 'UNKNOWN' }), 'MAXIMUM').state).toBe('UNKNOWN');
     expect(decide(all('PASS', { identity: 'FAIL' }), 'MAXIMUM').state).toBe('FAIL');
-  });
-  it('rPPG PASS alone is never enough', () => {
-    expect(decide(all('UNKNOWN', { rppg: 'PASS', face: 'PASS', identity: 'UNAVAILABLE' }), 'STANDARD').state).toBe('UNKNOWN');
   });
   it('reports disagreement when engines contradict and the risk score is display-only', () => {
     const d = decide(all('PASS', { pad: 'FAIL' }), 'STANDARD');

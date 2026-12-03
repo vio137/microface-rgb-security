@@ -12,7 +12,7 @@ MicroFace is an **experimental research demo**. It is not a certified biometric 
 - See docs/LIMITATIONS.md and docs/VALIDATION.md.
 
 ## Engines
-Face, Identity (unavailable), Landmark, PassiveLiveness, ActiveLiveness (random challenge-response), PADLite (planarity), DeepfakeLite (heuristics, plugin interface only), RPPG (never fails, never sufficient alone), SceneLock (screen-light echo), Temporal, Risk, SecureStorage (AES-GCM in IndexedDB). Each reports PASS / FAIL / UNKNOWN / UNAVAILABLE.
+Face, Identity (unavailable), Landmark, PassiveLiveness, ActiveLiveness (random challenge-response), PADLite (planarity), DeepfakeLite (heuristics, plugin interface only), SceneLock (screen-light echo), Temporal, Risk, SecureStorage (AES-GCM in IndexedDB). Each reports PASS / FAIL / UNKNOWN / UNAVAILABLE.
 
 ## Run
 ```

@@ -2,7 +2,7 @@ import type { Evidence, Profile, State } from '../core/types';
 
 export interface RiskInput {
   face: Evidence; passive: Evidence; active: Evidence; pad: Evidence; deepfake: Evidence;
-  rppg: Evidence; scenelock: Evidence; temporal: Evidence; capture: Evidence; identity: Evidence;
+  scenelock: Evidence; temporal: Evidence; capture: Evidence; identity: Evidence;
 }
 export type EngineKey = keyof RiskInput;
 
@@ -63,7 +63,7 @@ export function decide(input: RiskInput, profile: Profile): Decision {
   };
 }
 
-const W: Record<EngineKey, number> = { face: 1, passive: 1, active: 2, pad: 2, deepfake: 0.5, rppg: 0.25, scenelock: 1, temporal: 1.5, capture: 0.5, identity: 1 };
+const W: Record<EngineKey, number> = { face: 1, passive: 1, active: 2, pad: 2, deepfake: 0.5, scenelock: 1, temporal: 1.5, capture: 0.5, identity: 1 };
 function riskScore(input: RiskInput): number {
   let num = 0, den = 0;
   for (const k of Object.keys(input) as EngineKey[]) {

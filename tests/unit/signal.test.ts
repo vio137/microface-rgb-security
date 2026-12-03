@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest';
-import { RPPGEngine } from '../../src/rppg/engine';
 import { PALETTE, SceneLockEngine, SceneLockPlan, STEP_MS } from '../../src/scenelock/engine';
 import { fft, globalShift, hashGray, laplacianVar, spectrumStats } from '../../src/core/dsp';
 import { FrameAnalyzer, CROP, FULL_H, FULL_W } from '../../src/core/features';
@@ -8,28 +7,6 @@ import type { FrameSample } from '../../src/core/types';
 
 function noise(seed: number) { let s = seed; return () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296 - 0.5; }; }
 
-describe('rPPG', () => {
-  const clip = (hz: number, amp: number, secs = 12, fps = 15) => {
-    const r = noise(1);
-    return Array.from({ length: secs * fps }, (_, i) => {
-      const t = (i * 1000) / fps, s = t / 1000;
-      const pulse = Math.sin(2 * Math.PI * hz * s);
-      const reg = (k: number) => [120 + r() * 0.2, 150 + amp * pulse * (1 + 0.05 * k) + r() * 0.2, 100 + r() * 0.2];
-      return frame(t, { noise: 0 }, { features: features({ regions: [reg(0), reg(1), reg(2), reg(0), reg(0), reg(0)] }) });
-    });
-  };
-  it('recovers a 72 bpm pulse as supporting evidence', () => {
-    const e = new RPPGEngine().evaluate(clip(1.2, 1.0));
-    expect(e.state).toBe('PASS');
-    expect(Math.abs((e.metrics.bpm as number) - 72)).toBeLessThan(8);
-  });
-  it('UNKNOWN for noise, short capture, or missing regions; never FAIL', () => {
-    expect(new RPPGEngine().evaluate(clip(1.2, 0)).state).toBe('UNKNOWN');
-    expect(new RPPGEngine().evaluate(clip(1.2, 1.0, 4)).state).toBe('UNKNOWN');
-    const noReg = clip(1.2, 1).map((f) => ({ ...f, features: features() }));
-    expect(new RPPGEngine().evaluate(noReg).state).toBe('UNKNOWN');
-  });
-});
 
 describe('SceneLock', () => {
   const plan = new SceneLockPlan(6);

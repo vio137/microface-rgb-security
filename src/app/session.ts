@@ -13,7 +13,6 @@ import { IdentityEngine } from '../identity/engine';
 import { PADLiteEngine } from '../pad/engine';
 import { PassiveLivenessEngine } from '../passive-liveness/engine';
 import { decide, type Decision, type RiskInput } from '../risk/engine';
-import { RPPGEngine } from '../rppg/engine';
 import { SceneLockEngine, SceneLockPlan } from '../scenelock/engine';
 import type { EnrollmentRecord, SecureStorageEngine } from '../storage/secure';
 import { TemporalEngine, captureIntegrity } from '../temporal/engine';
@@ -22,7 +21,7 @@ import { AnalysisWorkerHost } from '../workers/host';
 export type Mode = 'auth' | 'liveness' | 'spoof' | 'enroll';
 
 export interface SessionConfig {
-  mode: Mode; profile: Profile; tryGpu: boolean; rppg: boolean; tag?: string;
+  mode: Mode; profile: Profile; tryGpu: boolean; tag?: string;
 }
 
 export interface SessionResult {
@@ -45,7 +44,7 @@ const CHALLENGES: Record<Profile, number> = { STANDARD: 2, HIGH: 3, MAXIMUM: 4 }
 const MAX_FRAMES = 450;
 const ENROLL_PROMPTS = ['Look straight at the camera', 'Turn slightly to your left', 'Turn slightly to your right', 'Tilt your chin up a little', 'Look straight again'];
 
-type Phase = 'init' | 'align' | 'calibrate' | 'challenge' | 'motion' | 'scenelock' | 'rppg' | 'enroll' | 'finish';
+type Phase = 'init' | 'align' | 'calibrate' | 'challenge' | 'motion' | 'scenelock' | 'enroll' | 'finish';
 
 /** One camera session. Owns the camera, worker and model for its lifetime and releases all of them in `stop()`. */
 export class Session {
@@ -59,13 +58,13 @@ export class Session {
   private stopped = false;
   private active: ActiveLivenessEngine | null = null;
   private plan: SceneLockPlan | null = null;
-  private slStart = 0; private rppgStart = 0; private motionStart = 0; private sceneStartIdx = 0; private coreEndIdx = 0;
+  private slStart = 0; private motionStart = 0; private sceneStartIdx = 0; private coreEndIdx = 0;
   private lastProc = 0; private lastEvidenceAt = 0; private startedAt = 0; private faceOkSince: number | null = null;
   private enrollStep = 0; private enrollSamples: EnrollmentRecord['samples'] = []; private enrollNextAt = 0;
   private full = document.createElement('canvas'); private crop = document.createElement('canvas');
   private fctx: CanvasRenderingContext2D; private cctx: CanvasRenderingContext2D;
   video: HTMLVideoElement;
-  engines = { face: new FaceEngine(), passive: new PassiveLivenessEngine(), pad: new PADLiteEngine(), deepfake: new DeepfakeLiteEngine(), temporal: new TemporalEngine(), rppg: new RPPGEngine(), sl: new SceneLockEngine() };
+  engines = { face: new FaceEngine(), passive: new PassiveLivenessEngine(), pad: new PADLiteEngine(), deepfake: new DeepfakeLiteEngine(), temporal: new TemporalEngine(), sl: new SceneLockEngine() };
 
   constructor(
     private cfg: SessionConfig, private hooks: Hooks, video: HTMLVideoElement, private perf: PerfStats, private identity: IdentityEngine,
@@ -227,12 +226,6 @@ export class Session {
         if (el > this.plan!.durationMs + 300) { this.hooks.screenColor(null); this.afterScene(t); }
         break;
       }
-      case 'rppg': {
-        const el = t - this.rppgStart;
-        this.hooks.progress(Math.min(1, el / 10500));
-        if (el > 10500) this.finish();
-        break;
-      }
       case 'enroll': this.enrollTick(f); break;
       default: break;
     }
@@ -253,12 +246,7 @@ export class Session {
     } else this.afterScene(t);
   }
 
-  private afterScene(t: number): void {
-    if (this.cfg.rppg && !(this.active?.failed)) {
-      this.rppgStart = t;
-      this.setPhase('rppg', 'Pulse check (experimental)', 'Hold still and look at the camera for 10 seconds.', t);
-    } else this.finish();
-  }
+  private afterScene(_t: number): void { this.finish(); }
 
   private enrollTick(f: FrameSample): void {
     const q = this.engines.face.evaluate(this.frames);
@@ -294,8 +282,6 @@ export class Session {
     const deepfake = mode === 'enroll' ? unknown('DeepfakeLiteEngine', 'not run while enrolling') : this.engines.deepfake.evaluate(core);
     const temporal = this.engines.temporal.evaluate(whole);
     const capture = captureIntegrity(this.cam.info());
-    const rppgFrames = this.cfg.rppg && this.rppgStart ? this.frames.filter((x) => x.t >= this.rppgStart) : [];
-    const rppg = this.cfg.rppg ? this.engines.rppg.evaluate(rppgFrames) : unavailable('RPPGEngine', 'optional module disabled');
     let scenelock: Evidence;
     if (this.plan && !live) scenelock = this.engines.sl.evaluate(this.plan, this.slStart, scene, this.engines.sl.motionCorrelation(core)).evidence;
     else if (this.plan) scenelock = unknown('SceneLockEngine', 'sequence in progress');
@@ -303,7 +289,7 @@ export class Session {
     const identity = mode === 'enroll' || !this.identity.available
       ? unavailable('IdentityEngine', 'no recognition model installed (identity cannot be verified)')
       : unknown('IdentityEngine', 'matching requires an enrolled template and probe embedding');
-    return { face, passive, active, pad, deepfake, rppg, scenelock, temporal, capture, identity };
+    return { face, passive, active, pad, deepfake, scenelock, temporal, capture, identity };
   }
 
   private finish(note?: string, enrolled = false, pre?: RiskInput): void {

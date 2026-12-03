@@ -21,3 +21,18 @@ if (!existsSync(MODEL_PATH) || statSync(MODEL_PATH).size < 1_000_000) {
 } else {
   console.log('model present', statSync(MODEL_PATH).size, 'bytes');
 }
+
+// Face recognition: OpenCV Zoo SFace int8 ONNX (Apache-2.0), run by onnxruntime-web (MIT). Not committed.
+const SFACE_URL = 'https://github.com/opencv/opencv_zoo/raw/main/models/face_recognition_sface/face_recognition_sface_2021dec_int8.onnx';
+const SFACE_PATH = 'public/models/face_recognition_sface_2021dec_int8.onnx';
+if (!existsSync(SFACE_PATH) || statSync(SFACE_PATH).size < 1_000_000) {
+  const res = await fetch(SFACE_URL, { redirect: 'follow' });
+  if (!res.ok) throw new Error(`sface download failed: ${res.status}`);
+  const buf = Buffer.from(await res.arrayBuffer());
+  const h = createHash('sha256').update(buf).digest('hex');
+  if (h !== '2b0e941e6f16cc048c20aee0c8e31f569118f65d702914540f7bfdc14048d78a') throw new Error('sface sha256 mismatch: ' + h);
+  writeFileSync(SFACE_PATH, buf);
+  console.log('sface downloaded', buf.length, 'bytes sha256', createHash('sha256').update(buf).digest('hex'));
+} else console.log('sface present', statSync(SFACE_PATH).size, 'bytes');
+mkdirSync('public/ort', { recursive: true });
+for (const f of ['ort-wasm-simd-threaded.wasm', 'ort-wasm-simd-threaded.mjs']) cpSync(`node_modules/onnxruntime-web/dist/${f}`, `public/ort/${f}`);

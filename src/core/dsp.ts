@@ -138,7 +138,7 @@ export function globalShift(
   return { dx: bdx, dy: bdy, sad: best };
 }
 
-/** Plain DFT-free spectral peak search for a 1-D signal (used by rPPG). Returns best frequency in Hz and SNR. */
+/** Plain DFT-free spectral peak search for a 1-D signal. Returns best frequency in Hz and SNR. */
 export function dominantFrequency(sig: number[], fs: number, fLo: number, fHi: number): { f: number; snr: number } {
   const n = 1 << Math.ceil(Math.log2(Math.max(64, sig.length * 4)));
   const re = new Float64Array(n), im = new Float64Array(n);

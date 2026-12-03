@@ -46,6 +46,21 @@ export class SecureStorageEngine {
     }
   }
 
+  /** Generic encrypted JSON slot (used by the identity registry). */
+  async sealJson(name: string, value: unknown): Promise<void> {
+    const iv = this.crypto.getRandomValues(new Uint8Array(12));
+    const ct = await this.crypto.subtle.encrypt({ name: 'AES-GCM', iv }, await this.key(), new TextEncoder().encode(JSON.stringify(value)));
+    await this.kv.set(name, { v: 1, iv, ct } as Sealed);
+  }
+
+  async openJson<T>(name: string): Promise<T | null> {
+    const s = await this.kv.get<Sealed>(name);
+    if (!s) return null;
+    try {
+      return JSON.parse(new TextDecoder().decode(await this.crypto.subtle.decrypt({ name: 'AES-GCM', iv: s.iv as BufferSource }, await this.key(), s.ct))) as T;
+    } catch { return null; }
+  }
+
   async hasEnrollment(): Promise<boolean> { return (await this.kv.get(REC)) !== undefined; }
   async deleteEnrollment(): Promise<void> { await this.kv.delete(REC); }
   /** Deletes the enrollment and the encryption key. */

@@ -122,7 +122,7 @@ function solve3(M: number[][], v: number[]): number[] | null {
   return [A[0][3] / A[0][0], A[1][3] / A[1][1], A[2][3] / A[2][2]];
 }
 
-/** Regions (normalised coords) used for rPPG and SceneLock, derived from landmarks. */
+/** Regions (normalised coords) used for SceneLock, derived from landmarks. */
 export type RegionName = 'forehead' | 'leftCheek' | 'rightCheek' | 'nose' | 'eyes' | 'mouth';
 export const REGION_NAMES: RegionName[] = ['forehead', 'leftCheek', 'rightCheek', 'nose', 'eyes', 'mouth'];
 

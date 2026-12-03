@@ -22,7 +22,6 @@ const worker = new AnalysisWorkerHost(() => new Worker(new URL('../workers/analy
 const S = {
   profile: (localStorage.getItem('mf.profile') as Profile) || 'STANDARD',
   tryGpu: localStorage.getItem('mf.gpu') === '1',
-  rppg: localStorage.getItem('mf.rppg') === '1',
   last: null as SessionResult | null,
   session: null as Session | null,
   running: false,
@@ -73,7 +72,6 @@ function renderHome(): string {
 <div class="card"><h2>Security profile</h2><select id="profile">${(['STANDARD', 'HIGH', 'MAXIMUM'] as Profile[]).map((p) => `<option ${p === S.profile ? 'selected' : ''}>${p}</option>`).join('')}</select>
 <p class="mute" id="ptext">${esc(PROFILE_TEXT[S.profile])}</p>
 <p class="mono mute">Required PASS: ${REQUIRED[S.profile].join(', ')}</p>
-<label class="row"><input type="checkbox" id="rppg" ${S.rppg ? 'checked' : ''}> Add experimental 10 s pulse (rPPG) check</label>
 <label class="row"><input type="checkbox" id="gpu" ${S.tryGpu ? 'checked' : ''}> Try GPU delegate (falls back to CPU)</label></div>
 <div class="card"><h2>Status</h2><div class="kv"><span>Camera</span><span>${cam}</span><span>Local enrollment</span><span>${S.enrolled ? 'stored (encrypted)' : 'none'}</span><span>Face model</span><span>${lmk.ready ? 'loaded (' + esc(lmk.delegate) + ')' : 'not loaded (lazy)'}</span><span>Last result</span><span>${S.last?.decision ? tag(S.last.decision.state) : '-'}</span><span>Live FPS</span><span>${perf.fps ? perf.fps.toFixed(1) : '-'}</span></div></div>
 </div>
@@ -120,7 +118,7 @@ function renderPrivacy(): string {
   const xo = crossOriginRequests();
   return shell(`<h1>Privacy</h1><div class="grid g2"><div class="card"><h2>Status</h2><div class="kv"><span>Camera</span><span>${S.running ? 'ACTIVE' : 'inactive'}</span><span>Processing</span><span>on this device</span><span>Stored enrollment</span><span>${S.enrolled ? 'yes (encrypted)' : 'none'}</span>
 <span>Cross-origin requests</span><span>${xo.length === 0 ? `${tag('PASS')} 0 observed this page load` : `${tag('FAIL')} ${xo.length}: ${esc(xo.join(', '))}`}</span></div>
-<p class="mute">The check reads the browser's own resource timing list. The page also sets a Content-Security-Policy with <code>connect-src 'self'</code>, so scripts cannot send video, images, landmarks or rPPG traces to other sites. There are no analytics scripts.</p>
+<p class="mute">The check reads the browser's own resource timing list. The page also sets a Content-Security-Policy with <code>connect-src 'self'</code>, so scripts cannot send video, images, or landmarks to other sites. There are no analytics scripts.</p>
 <div class="row"><button class="danger" id="del" ${S.enrolled ? '' : 'disabled'}>Delete enrollment</button><button class="sec" id="clear">Clear all local data</button></div><p id="pmsg" class="mute"></p></div>
 <div class="card"><h2>Optional passkey (WebAuthn)</h2><p class="mute">An independent cryptographic factor. In this demo the challenge is created in the browser, so a real service would have to verify it on a server. Face matching is never a substitute for it.</p>
 <div class="row"><button class="sec" id="pk-reg" ${webauthnSupported() ? '' : 'disabled'}>Create passkey</button><button class="sec" id="pk-auth" ${hasPasskey() ? '' : 'disabled'}>Use passkey</button><button class="sec" id="pk-del" ${hasPasskey() ? '' : 'disabled'}>Remove</button></div><p id="pkmsg" class="mute"></p>
@@ -149,13 +147,12 @@ function bind(): void {
   document.querySelectorAll<HTMLElement>('[data-run]').forEach((b) => b.addEventListener('click', () => { void begin(b.dataset.run as Mode); }));
   document.querySelectorAll<HTMLElement>('[data-lab]').forEach((b) => b.addEventListener('click', () => { void begin('spoof', SCENARIOS[Number(b.dataset.lab)]); }));
   $('#profile')?.addEventListener('change', (e) => { S.profile = (e.target as HTMLSelectElement).value as Profile; localStorage.setItem('mf.profile', S.profile); render(); });
-  $('#rppg')?.addEventListener('change', (e) => { S.rppg = (e.target as HTMLInputElement).checked; localStorage.setItem('mf.rppg', S.rppg ? '1' : '0'); });
   $('#gpu')?.addEventListener('change', (e) => { S.tryGpu = (e.target as HTMLInputElement).checked; localStorage.setItem('mf.gpu', S.tryGpu ? '1' : '0'); });
   $('#stop')?.addEventListener('click', () => { S.session?.stop(); S.running = false; render(); });
   $('#refresh')?.addEventListener('click', render);
   $('#del')?.addEventListener('click', async () => { await storage.deleteEnrollment(); await refreshEnrolled(); render(); });
   $('#clear')?.addEventListener('click', async () => {
-    await storage.clearAll(); removePasskey(); ['mf.profile', 'mf.gpu', 'mf.rppg', 'mf.lab'].forEach((k) => localStorage.removeItem(k)); S.labLog = []; S.last = null; await refreshEnrolled(); render();
+    await storage.clearAll(); removePasskey(); ['mf.profile', 'mf.gpu', 'mf.lab'].forEach((k) => localStorage.removeItem(k)); S.labLog = []; S.last = null; await refreshEnrolled(); render();
     $('#pmsg')!.textContent = 'All local data removed.';
   });
   const pk = (id: string, fn: () => Promise<string>) => $(id)?.addEventListener('click', async () => { try { $('#pkmsg')!.textContent = await fn(); } catch (e) { $('#pkmsg')!.textContent = String(e instanceof Error ? e.message : e); } setTimeout(() => { if (route() === 'privacy') { const m = $('#pkmsg')?.textContent; render(); $('#pkmsg')!.textContent = m ?? ''; } }, 50); });
@@ -186,7 +183,7 @@ async function begin(mode: Mode, tag?: string): Promise<void> {
   const sl = $('#sl')!; const slstage = $('#slstage')!;
   const stage = $('#stage')!;
   const set = (id: string, t: string) => { const el = $(id); if (el) el.textContent = t; };
-  const session = new Session({ mode, profile: S.profile, tryGpu: S.tryGpu, rppg: S.rppg, tag }, {
+  const session = new Session({ mode, profile: S.profile, tryGpu: S.tryGpu, tag }, {
     phase: (t, d) => { set('#ptitle', t); set('#pdetail', d); },
     progress: (p) => { const b = $('#bar'); if (b) b.style.width = `${Math.round(p * 100)}%`; },
     challenge: (t) => set('#chal', t ?? ''),

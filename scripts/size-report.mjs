@@ -12,8 +12,8 @@ const files = walk('dist').map((p) => {
   const buf = readFileSync(p);
   return { file: relative('dist', p), raw: buf.length, gz: /\.(js|css|html|svg|json|wasm)$/.test(p) ? gzipSync(buf).length : buf.length };
 });
-const deferred = (f) => f.file.startsWith('models/') || f.file.startsWith('mediapipe/');
-const initial = files.filter((f) => !deferred(f) && !/^assets\/(landmark|vision)/.test(f.file));
+const deferred = (f) => f.file.startsWith('models/') || f.file.startsWith('mediapipe/') || f.file.startsWith('ort/');
+const initial = files.filter((f) => !deferred(f) && !/^assets\/(landmark|vision|ort|sface)/.test(f.file));
 const sum = (a, k) => a.reduce((s, f) => s + f[k], 0);
 const report = {
   initialRawBytes: sum(initial, 'raw'), initialGzipBytes: sum(initial, 'gz'),

@@ -6,3 +6,5 @@ public/mediapipe/
 *.log
 .env*
 .DS_Store
+public/models/*.onnx
+public/ort/
