@@ -103,14 +103,14 @@ export class ActiveLivenessEngine {
       return;
     }
     if (s.phase === 'armed') {
-      if (lvl > 0.4) { s.phase = 'rising'; s.onsetAt = now; if (now - (ch.issuedAt ?? now) < this.minReactionMs) { this.fail(ch.seq, ch.action, 'too-fast'); return; } }
+      if (lvl > 0.4) { s.phase = 'rising'; s.onsetAt = now; s.trail = lvl < 1 ? 1 : 0; if (now - (ch.issuedAt ?? now) < this.minReactionMs) { this.fail(ch.seq, ch.action, 'too-fast'); return; } }
       return;
     }
     if (s.phase === 'rising') {
       if (lvl < 0.25) { s.phase = 'armed'; s.trail = 0; return; }
       if (lvl >= 1) {
-        // require a gradual ramp (>= 2 intermediate frames), not a one-frame jump
-        if (s.trail < 2) { this.fail(ch.seq, ch.action, 'no-trajectory'); return; }
+        // require a gradual ramp (>= 1 intermediate frame between rest and the target), not a one-frame jump
+        if (s.trail < 1) { this.fail(ch.seq, ch.action, 'no-trajectory'); return; }
         s.phase = 'holding'; s.holdStart = now; s.holdFrames = 1;
       } else s.trail++;
       return;

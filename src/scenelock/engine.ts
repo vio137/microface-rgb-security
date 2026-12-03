@@ -62,7 +62,8 @@ export class SceneLockEngine {
     }
     const ts = f.map((x) => x.t - t0);
     let best: { lag: number; regionCorr: number[]; amp: number[] } | null = null;
-    let bestScore = -Infinity;
+    let worst: { regionCorr: number[] } | null = null;
+    let bestScore = -Infinity, worstScore = Infinity;
     for (let lag = 0; lag <= this.p.maxLagMs; lag += 100) {
       const exp = ts.map((t) => chroma(plan.colorAt(t - lag)));
       const er = exp.map((e) => e[0]), eg = exp.map((e) => e[1]);
@@ -78,10 +79,12 @@ export class SceneLockEngine {
       }
       const sc = mean(regionCorr);
       if (sc > bestScore) { bestScore = sc; best = { lag, regionCorr, amp }; }
+      if (sc < worstScore) { worstScore = sc; worst = { regionCorr }; }
     }
     const { lag, regionCorr, amp } = best!;
     const responding = regionCorr.filter((c, i) => c > this.p.corrThr && amp[i] > this.p.minAmp).length;
-    const negative = regionCorr.filter((c) => c < -0.3).length;
+    // inverted response: no lag gives a positive match, while some lag matches strongly with the opposite sign
+    const negative = worstScore < -0.4 && bestScore < Math.abs(worstScore) * 0.5 ? worst!.regionCorr.filter((c) => c < -0.3).length : 0;
     // D: do regions move together? mean pairwise correlation of their chroma series
     const series = [0, 1, 2, 3, 4, 5].map((k) => highpass(f.map((x) => chroma(x.features!.regions[k])[0] + chroma(x.features!.regions[k])[1])));
     const pair: number[] = [];
