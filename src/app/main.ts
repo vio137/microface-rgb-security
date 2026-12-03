@@ -18,6 +18,11 @@ import { Session, type Mode, type SessionResult } from './session';
 const kv = new IdbKV();
 const storage = new SecureStorageEngine(kv);
 const registry = new IdentityRegistry(storage, kv);
+
+// Cache the heavy model/wasm assets for repeat visits (no effect on first visit).
+if ('serviceWorker' in navigator && import.meta.env.PROD) {
+  navigator.serviceWorker.register(`${import.meta.env.BASE_URL}sw.js`).catch(() => {});
+}
 const model = new SFaceModel();
 const identity = new IdentityEngine();
 const perf = new PerfStats();
