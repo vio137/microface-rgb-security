@@ -1,0 +1,26 @@
+<!doctype html><meta charset="utf-8"><title>embed harness</title><script type="module">
+import { LandmarkEngine } from '/src/face/landmarker.ts';
+import { alignedCrop } from '/src/identity/align.ts';
+import { SFaceModel } from '/src/identity/sface.ts';
+import { cosine } from '/src/identity/engine.ts';
+window.run = async (names) => {
+  const base = location.origin + '/';
+  const model = new SFaceModel(); await model.init(base);
+  const out = {};
+  for (const n of names) {
+    const img = new Image(); img.src = '/_faces/' + n; await img.decode();
+    const lmk = new LandmarkEngine(); await lmk.init(base, false);
+    const d = lmk.detect(img, 1000);
+    if (!d.lm) { out[n] = null; lmk.dispose(); continue; }
+    const c = document.createElement('canvas');
+    const id = alignedCrop(img, d.lm, img.naturalWidth, img.naturalHeight, c);
+    out[n] = id ? Array.from(await model.embed(id)) : 'noalign';
+    lmk.dispose();
+  }
+  const keys = Object.keys(out).filter((k) => Array.isArray(out[k]));
+  const m = {};
+  for (const a of keys) for (const b of keys) if (a < b) m[a + ' ~ ' + b] = +cosine(out[a], out[b]).toFixed(3);
+  return { detected: keys, missing: Object.keys(out).filter((k) => !Array.isArray(out[k])), sims: m };
+};
+window.ready = true;
+</script>

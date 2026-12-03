@@ -1,0 +1,15 @@
+<!doctype html><video id="v" autoplay muted playsinline></video><canvas id="c"></canvas><script type="module">
+import { LandmarkEngine } from '/src/face/landmarker.ts';
+window.go = async () => {
+  const s = await navigator.mediaDevices.getUserMedia({ video: { width: 480, height: 360 } });
+  const v = document.getElementById('v'); v.srcObject = s; await v.play();
+  const lmk = new LandmarkEngine(); await lmk.init(location.origin + '/', false);
+  await new Promise(r => setTimeout(r, 800));
+  const out = [];
+  const cv = document.createElement('canvas'); cv.width = v.videoWidth; cv.height = v.videoHeight;
+  for (let i = 0; i < 5; i++) { cv.getContext('2d').drawImage(v, 0, 0); const d = lmk.detect(i % 2 ? v : cv, 5000 + i * 100); out.push({ src: i % 2 ? 'video' : 'canvas', w: v.videoWidth, h: v.videoHeight, box: d.box, faces: d.faces }); await new Promise(r => setTimeout(r, 150)); }
+  const c = document.getElementById('c'); c.width = v.videoWidth; c.height = v.videoHeight; c.getContext('2d').drawImage(v, 0, 0);
+  return out;
+};
+window.ready = true;
+</script>

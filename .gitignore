@@ -8,3 +8,4 @@ public/mediapipe/
 .DS_Store
 public/models/*.onnx
 public/ort/
+public/_faces/

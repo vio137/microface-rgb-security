@@ -3,13 +3,16 @@ import { ActiveLivenessEngine, poseOf } from '../active-liveness/engine';
 import { CameraManager, FpsController } from '../camera/camera';
 import { FULL_H, FULL_W, CROP } from '../core/features';
 import type { Evidence, FrameSample, Profile } from '../core/types';
-import { unavailable, unknown } from '../core/types';
+import { evidence, unavailable, unknown } from '../core/types';
 import { DeepfakeLiteEngine } from '../deepfake/engine';
 import { PerfStats } from '../diagnostics/perf';
 import { FaceEngine } from '../face/engine';
 import { LandmarkEngine } from '../face/landmarker';
 import { REGION_NAMES, regionBoxes } from '../face/landmarks';
 import { IdentityEngine } from '../identity/engine';
+import { alignedCrop } from '../identity/align';
+import { IdentityRegistry, meanEmbedding, type EnrollResult, type IdentifyResult } from '../identity/registry';
+import type { SFaceModel } from '../identity/sface';
 import { PADLiteEngine } from '../pad/engine';
 import { PassiveLivenessEngine } from '../passive-liveness/engine';
 import { decide, type Decision, type RiskInput } from '../risk/engine';
@@ -21,12 +24,12 @@ import { AnalysisWorkerHost } from '../workers/host';
 export type Mode = 'auth' | 'liveness' | 'spoof' | 'enroll';
 
 export interface SessionConfig {
-  mode: Mode; profile: Profile; tryGpu: boolean; tag?: string;
+  mode: Mode; profile: Profile; tryGpu: boolean; tag?: string; label?: string;
 }
 
 export interface SessionResult {
   mode: Mode; profile: Profile; tag?: string; at: number; decision: Decision | null; evidence: RiskInput; note?: string;
-  durationMs: number; enrolled?: boolean;
+  durationMs: number; enrolled?: boolean; enrollResult?: EnrollResult; identify?: IdentifyResult;
 }
 
 export interface Hooks {
@@ -64,13 +67,21 @@ export class Session {
   private full = document.createElement('canvas'); private crop = document.createElement('canvas');
   private fctx: CanvasRenderingContext2D; private cctx: CanvasRenderingContext2D;
   video: HTMLVideoElement;
+  private model: SFaceModel; private registry: IdentityRegistry;
+  private alignCv = document.createElement('canvas');
+  private srcCv = document.createElement('canvas'); private sctx: CanvasRenderingContext2D | null = null;
+  private curAligned: ImageData | null = null;
+  private probes: Float32Array[] = []; private enrollEmbs: Float32Array[] = [];
+  private pend: Promise<void>[] = []; private inflight = 0; private lastProbeAt = 0;
+  private idEvidence: Evidence | null = null; private identifyResult: IdentifyResult | undefined; private enrollResult: EnrollResult | undefined;
+  private finishing = false; private modelOk = false;
   engines = { face: new FaceEngine(), passive: new PassiveLivenessEngine(), pad: new PADLiteEngine(), deepfake: new DeepfakeLiteEngine(), temporal: new TemporalEngine(), sl: new SceneLockEngine() };
 
   constructor(
-    private cfg: SessionConfig, private hooks: Hooks, video: HTMLVideoElement, private perf: PerfStats, private identity: IdentityEngine,
-    private storage: SecureStorageEngine, shared: { lmk: LandmarkEngine; worker: AnalysisWorkerHost }
+    private cfg: SessionConfig, private hooks: Hooks, video: HTMLVideoElement, private perf: PerfStats, _identity: IdentityEngine,
+    _storage: SecureStorageEngine, shared: { lmk: LandmarkEngine; worker: AnalysisWorkerHost; model: SFaceModel; registry: IdentityRegistry }
   ) {
-    this.video = video; this.lmk = shared.lmk; this.worker = shared.worker;
+    this.video = video; this.lmk = shared.lmk; this.worker = shared.worker; this.model = shared.model; this.registry = shared.registry;
     this.full.width = FULL_W; this.full.height = FULL_H; this.crop.width = CROP; this.crop.height = CROP;
     this.fctx = this.full.getContext('2d', { willReadFrequently: true })!;
     this.cctx = this.crop.getContext('2d', { willReadFrequently: true })!;
@@ -92,6 +103,18 @@ export class Session {
         this.hooks.phase('Loading face model', 'First use downloads the landmark model (about 3.7 MB) from this site only.');
         await this.lmk.init(new URL(import.meta.env.BASE_URL, location.href).href, this.cfg.tryGpu);
         this.perf.modelInitMs = this.lmk.initMs; this.perf.delegate = this.lmk.delegate;
+      }
+      if (this.cfg.mode === 'auth' || this.cfg.mode === 'enroll') {
+        try {
+          if (!this.model.ready) {
+            this.hooks.phase('Loading recognition model', 'First use downloads the face recognition model (about 10 MB) and its runtime (about 15 MB) from this site only.');
+            await this.model.init(new URL(import.meta.env.BASE_URL, location.href).href);
+          }
+          this.modelOk = true;
+        } catch (e) {
+          this.modelOk = false;
+          if (this.cfg.mode === 'enroll') throw new Error(`Recognition model failed to load: ${e instanceof Error ? e.message : String(e)}`);
+        }
       }
       this.worker.start(); this.worker.reset(); this.perf.reset();
       this.setPhase('align', 'Position your face', 'Center your face in the outline, good light, only one person.', 0);
@@ -128,8 +151,15 @@ export class Session {
     if (!vw || !vh) return;
     let det;
     const i0 = performance.now();
-    try { det = this.lmk.detect(this.video, Math.round(now)); } catch (e) { this.hooks.error(String(e)); this.stop(); return; }
+    // Detect on a canvas copy of the frame: reading the <video> element directly gave offset landmarks in some Chrome setups.
+    if (this.srcCv.width !== vw || this.srcCv.height !== vh) { this.srcCv.width = vw; this.srcCv.height = vh; this.sctx = this.srcCv.getContext('2d', { willReadFrequently: true }); }
+    this.sctx!.drawImage(this.video, 0, 0, vw, vh);
+    try { det = this.lmk.detect(this.srcCv, Math.round(now)); } catch (e) { this.hooks.error(String(e)); this.stop(); return; }
     const inferMs = performance.now() - i0;
+    this.curAligned = null;
+    if (this.modelOk && det.lm && det.faces === 1 && this.wantProbe(performance.now())) {
+      try { this.curAligned = alignedCrop(this.srcCv, det.lm, vw, vh, this.alignCv); } catch { this.curAligned = null; }
+    }
 
     this.fctx.drawImage(this.video, 0, 0, FULL_W, FULL_H);
     const full = this.fctx.getImageData(0, 0, FULL_W, FULL_H).data;
@@ -170,10 +200,27 @@ export class Session {
     if (clock - this.lastEvidenceAt > 600) { this.lastEvidenceAt = clock; this.hooks.evidence(this.collect(true)); }
   }
 
+  private wantProbe(now: number): boolean {
+    if (this.finishing || this.stopped || this.inflight > 1) return false;
+    if (this.cfg.mode === 'enroll') return this.phase === 'enroll' && now >= this.enrollNextAt - 60;
+    if (this.cfg.mode !== 'auth') return false;
+    return (this.phase === 'calibrate' || this.phase === 'challenge') && now - this.lastProbeAt >= 450 && this.probes.length < 10;
+  }
+
+  /** Embed the aligned crop captured in the same frame as the landmarks. */
+  private grab(into: Float32Array[]): boolean {
+    const a = this.curAligned; this.curAligned = null;
+    if (!a || !this.modelOk) return false;
+    this.inflight++; this.lastProbeAt = performance.now();
+    this.pend.push(this.model.embed(a).then((e) => { into.push(e); }).catch(() => undefined).finally(() => { this.inflight--; }));
+    return true;
+  }
+
   private advance(f: FrameSample): void {
     const t = f.t;
     const cfg = this.cfg;
     if (this.stopped) return;
+    if (this.cfg.mode === 'auth' && this.curAligned) this.grab(this.probes);
     if (t - this.startedAt > 120000) { this.finish('Session timed out.'); return; }
     switch (this.phase) {
       case 'align': {
@@ -253,20 +300,39 @@ export class Session {
     const pose = poseOf(f);
     if (!pose || q.state !== 'PASS') { this.hooks.phase('Enrollment', 'Keep your face centered and well lit.'); return; }
     if (f.t < this.enrollNextAt) return;
+    if (!this.curAligned) { this.hooks.phase('Enrollment', 'Move closer and face the camera so the face is large enough.'); return; }
+    this.grab(this.enrollEmbs);
     const sharp = f.features?.sharp ?? 0;
     this.enrollSamples.push({ quality: Math.min(1, sharp / 80), yaw: pose.yaw, pitch: pose.pitch });
     this.enrollStep++;
     this.hooks.progress(this.enrollStep / ENROLL_PROMPTS.length);
     this.enrollNextAt = f.t + 1500;
-    if (this.enrollStep >= ENROLL_PROMPTS.length) { void this.finishEnroll(); return; }
+    if (this.enrollStep >= ENROLL_PROMPTS.length) { this.finishing = true; this.phase = 'finish'; this.hooks.phase('Enrollment', 'Checking for duplicates and signing...'); void this.finishEnroll(); return; }
     this.hooks.phase('Enrollment', ENROLL_PROMPTS[this.enrollStep]);
   }
 
   private async finishEnroll(): Promise<void> {
-    const rec: EnrollmentRecord = { v: 1, createdAt: Date.now(), recognizer: this.identity.modelInfo, embeddings: [], samples: this.enrollSamples };
-    await this.storage.saveEnrollment(rec);
+    await Promise.allSettled(this.pend);
+    const res = await this.registry.enroll(this.enrollEmbs, this.cfg.label ?? '', this.model.id);
+    this.enrollResult = res;
     const ev = this.collect(false);
-    this.finish(undefined, true, ev);
+    this.finishNow(res.ok ? undefined : res.reason === 'duplicate' ? `Already enrolled as ${res.existing.label} (ID ${res.existing.id}), similarity ${res.existing.score.toFixed(2)}. No new identity was created.` : res.detail, res.ok, ev);
+  }
+
+  private async resolveIdentity(): Promise<void> {
+    if (this.cfg.mode !== 'auth') return;
+    const E = 'IdentityEngine';
+    if (!this.modelOk) { this.idEvidence = unavailable(E, 'recognition model failed to load'); return; }
+    const list = await this.registry.list();
+    if (!list.length) { this.idEvidence = unknown(E, 'no identities are enrolled yet: enroll a face first'); return; }
+    if (this.probes.length < 3) { this.idEvidence = unknown(E, `not enough clear face samples (${this.probes.length}) to compare`); return; }
+    const r = await this.registry.identify(meanEmbedding(this.probes));
+    this.identifyResult = r;
+    const m = { samples: this.probes.length, model: this.model.id };
+    if (r.state === 'MATCH') this.idEvidence = evidence(E, 'PASS', `matches ${r.label} (ID ${r.id}), similarity ${r.score.toFixed(2)}`, r.score, { ...m, id: r.id, score: +r.score.toFixed(3), runnerUp: +r.second.toFixed(3) });
+    else if (r.state === 'AMBIGUOUS') this.idEvidence = unknown(E, `closest is ${r.label} (ID ${r.id}) at ${r.score.toFixed(2)} but too close to another identity (${r.second.toFixed(2)})`, m);
+    else if (r.state === 'NO_MATCH') this.idEvidence = evidence(E, 'FAIL', `face does not match any enrolled identity (best similarity ${r.score.toFixed(2)})`, r.score, { ...m, score: +r.score.toFixed(3) });
+    else this.idEvidence = unknown(E, 'no identities are enrolled yet', m);
   }
 
   /** Evaluate every engine over the right window of frames. `live` just refreshes the diagnostics view. */
@@ -286,17 +352,26 @@ export class Session {
     if (this.plan && !live) scenelock = this.engines.sl.evaluate(this.plan, this.slStart, scene, this.engines.sl.motionCorrelation(core)).evidence;
     else if (this.plan) scenelock = unknown('SceneLockEngine', 'sequence in progress');
     else scenelock = unknown('SceneLockEngine', 'not run in this mode');
-    const identity = mode === 'enroll' || !this.identity.available
-      ? unavailable('IdentityEngine', 'no recognition model installed (identity cannot be verified)')
-      : unknown('IdentityEngine', 'matching requires an enrolled template and probe embedding');
+    const identity = this.idEvidence ?? (mode === 'auth'
+      ? unknown('IdentityEngine', this.modelOk ? 'face matching runs when the session ends' : 'recognition model not loaded yet')
+      : unknown('IdentityEngine', 'not run in this mode'));
     return { face, passive, active, pad, deepfake, scenelock, temporal, capture, identity };
   }
 
   private finish(note?: string, enrolled = false, pre?: RiskInput): void {
+    if (this.stopped || this.finishing) return;
+    this.finishing = true; this.phase = 'finish'; this.hooks.screenColor(null);
+    void (async () => {
+      try { await Promise.allSettled(this.pend); await this.resolveIdentity(); } catch { /* identity stays UNKNOWN */ }
+      this.finishNow(note, enrolled, pre);
+    })();
+  }
+
+  private finishNow(note?: string, enrolled = false, pre?: RiskInput): void {
     if (this.stopped) return;
     const ev = pre ?? this.collect(false);
     const decision = this.cfg.mode === 'enroll' ? null : decide(ev, this.cfg.mode === 'liveness' ? 'STANDARD' : this.cfg.profile);
-    const res: SessionResult = { mode: this.cfg.mode, profile: this.cfg.profile, tag: this.cfg.tag, at: Date.now(), decision, evidence: ev, note, durationMs: performance.now() - this.startedAt, enrolled };
+    const res: SessionResult = { mode: this.cfg.mode, profile: this.cfg.profile, tag: this.cfg.tag, at: Date.now(), decision, evidence: ev, note, durationMs: performance.now() - this.startedAt, enrolled, enrollResult: this.enrollResult, identify: this.identifyResult };
     this.stop();
     this.hooks.evidence(ev);
     this.hooks.done(res);

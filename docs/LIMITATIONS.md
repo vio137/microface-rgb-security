@@ -1,5 +1,8 @@
 # Limitations
-- No face recognition: Identity UNAVAILABLE, MAXIMUM cannot PASS.
+- Recognition uses the public SFace model. Its accuracy was not measured by us on real users, demographics, cameras or lighting; thresholds (match 0.40, margin 0.05, duplicate 0.363) are uncalibrated. Public face-recognition models are trained on large web-scraped datasets whose licensing and demographic balance are open questions.
+- A face is statistical, not a unique key: one person can fail to match across lighting or pose, twins and look-alikes can match, and two enrollments of the same person are only blocked when the model scores them as the same.
+- The 6-character ID is random and registry-local. IDs, templates and the signing key live only in this browser and are not portable or recoverable; clearing site data deletes them. The signature proves a record was not edited by someone without the key, not that the person is who they say.
+- Enrollment on a screen photo or video of someone else would be accepted if the liveness checks are fooled; enrollment itself does not run the full liveness suite.
 - Heuristic, uncalibrated thresholds; no error rates measured.
 - PAD planarity only catches flat or affine-warped images, not a replayed video of a real head.
 - SceneLock A returns UNKNOWN with no response and FAIL only on an inverted response; SceneLock B never FAILs.

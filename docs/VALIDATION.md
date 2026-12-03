@@ -5,6 +5,8 @@
 | Typecheck, production build, size budget | passing |
 | Prod dependency audit | 0 vulnerabilities (dev-only test runner advisory remains) |
 | Browser smoke test with fake camera | see below |
+| Recognition on 6 public photos (3 of one person, 3 others, local harness tests/browser/embed.html): same-person similarity 0.79 to 0.99, different people at most 0.28 | small sanity check only, not an accuracy measurement |
+| Browser enroll/duplicate/identify/reject flow with a looped photo as fake camera: person A enrolled, A again refused as duplicate, B got a different ID, A and B recognised, and the frozen photo was rejected by liveness | done once in headless Chrome |
 | Real webcam, real people | NOT done |
 | Real attacks (print, replay, deepfake) | NOT done |
 | FAR/FRR/APCER/BPCER | NOT measured |

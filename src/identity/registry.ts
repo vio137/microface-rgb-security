@@ -177,6 +177,8 @@ export class IdentityRegistry {
     await this.save(n); return true;
   }
 
+  reset(): void { this.cache = null; }
+
   async clear(): Promise<void> { this.cache = []; await this.store.sealJson(REG, []); }
 
   /** Public, shareable proof: ID, model, template hash, signature and the public key. No embeddings. */

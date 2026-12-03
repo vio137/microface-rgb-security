@@ -4,7 +4,7 @@ import { faceBox } from './landmarks';
 export interface Detection { faces: number; lm: Float32Array | null; blend: Record<string, number>; box: Box | null }
 
 interface LandmarkerLike {
-  detectForVideo(v: HTMLVideoElement, ts: number): {
+  detectForVideo(v: HTMLVideoElement | HTMLCanvasElement, ts: number): {
     faceLandmarks: { x: number; y: number }[][];
     faceBlendshapes?: { categories: { categoryName: string; score: number }[] }[];
   };
@@ -39,7 +39,7 @@ export class LandmarkEngine {
     this.initMs = performance.now() - t0;
   }
 
-  detect(video: HTMLVideoElement, ts: number): Detection {
+  detect(video: HTMLVideoElement | HTMLCanvasElement, ts: number): Detection {
     if (!this.lm) throw new Error('landmarker not initialised');
     const r = this.lm.detectForVideo(video, ts);
     const n = r.faceLandmarks.length;

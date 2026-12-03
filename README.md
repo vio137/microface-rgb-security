@@ -7,12 +7,14 @@ Live: https://vio137.github.io/microface-rgb-security/
 ## Honest status
 MicroFace is an **experimental research demo**. It is not a certified biometric product.
 - Face tracking and landmark-based liveness checks are implemented and unit tested (synthetic data).
-- **No face recognition model is bundled.** Identity is `UNAVAILABLE`, so the MAXIMUM profile can never PASS. A PASS in STANDARD/HIGH means "live face seen, identity not verified".
+- Face recognition uses the open **SFace** model (OpenCV Zoo, Apache-2.0, int8 ONNX, 128-d) via onnxruntime-web. It is real, but its accuracy was **not independently measured here**; thresholds are the model's published operating point, not calibrated for your users.
+- Each enrolled face gets one random 6-character ID (31-symbol alphabet, about 887 million combinations) with an ECDSA P-256 signature over the ID, model and template hash. The ID is random and is not computed from the face (face scans are never identical twice). Duplicate enrollment of an already-matching face is refused. Everything is stored encrypted in this browser only; there is no server and no cross-device sync.
+- No face system can promise "never fails": expect false rejects and rare false accepts. Identical twins and very different lighting or pose can confuse it.
 - Thresholds are uncalibrated heuristics. No FAR/FRR/APCER/BPCER has been measured. No real-person or real-attack validation was done (the build environment had no webcam).
 - See docs/LIMITATIONS.md and docs/VALIDATION.md.
 
 ## Engines
-Face, Identity (unavailable), Landmark, PassiveLiveness, ActiveLiveness (random challenge-response), PADLite (planarity), DeepfakeLite (heuristics, plugin interface only), SceneLock (screen-light echo), Temporal, Risk, SecureStorage (AES-GCM in IndexedDB). Each reports PASS / FAIL / UNKNOWN / UNAVAILABLE.
+Face, Identity (SFace recognition, signed multi-person registry), Landmark, PassiveLiveness, ActiveLiveness (random challenge-response), PADLite (planarity), DeepfakeLite (heuristics, plugin interface only), SceneLock (screen-light echo), Temporal, Risk, SecureStorage (AES-GCM in IndexedDB). Each reports PASS / FAIL / UNKNOWN / UNAVAILABLE.
 
 ## Run
 ```

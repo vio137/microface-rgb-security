@@ -1,3 +1,5 @@
 # Architecture
 Camera frames go to a shared MediaPipe Face Landmarker (VIDEO mode, CPU/WASM, GPU optional). Landmark features feed a Web Worker that runs the engines (passive liveness, PAD, deepfake screening, temporal) off the main thread. The main thread runs ActiveLiveness challenges (CSPRNG-chosen, random order and timing) and SceneLock (screen color flashes, response measured in the face region). The Risk engine combines engine evidence per profile (STANDARD/HIGH/MAXIMUM). Evidence is tri-state plus UNAVAILABLE; an engine that cannot run never counts as a pass. SecureStorage encrypts local records with a non-extractable AES-GCM key in IndexedDB. WebAuthn is a local demo only.
 Code layout: src/{face,identity,active-liveness,passive-liveness,pad,deepfake,scenelock,temporal,risk,storage,workers,app,ui,diagnostics}.
+
+Identity: face is aligned to 112x112 from 5 landmarks, embedded by SFace (onnxruntime-web WASM, loaded only for enroll/auth), and matched 1:N against the IdentityRegistry (encrypted, ECDSA-signed records, duplicate block, threshold plus margin). Landmarks are detected on a canvas copy of each frame.
