@@ -10,12 +10,16 @@ function noise(seed: number) { let s = seed; return () => { s = (s * 1664525 + 1
 
 describe('SceneLock', () => {
   const plan = new SceneLockPlan(6);
-  const sim = (resp: number, fps = 15): FrameSample[] => {
+  const fixedRng = (seed: number): Crypto => {
+    let s = seed;
+    return { getRandomValues: (a: Uint8Array) => { for (let i = 0; i < a.length; i++) { s = (s * 1664525 + 1013904223) >>> 0; a[i] = s & 0xff; } return a; } } as unknown as Crypto;
+  };
+  const sim = (resp: number, fps = 15, p: SceneLockPlan = plan): FrameSample[] => {
     const r = noise(5);
-    const n = Math.floor((plan.durationMs / 1000) * fps);
+    const n = Math.floor((p.durationMs / 1000) * fps);
     return Array.from({ length: n }, (_, i) => {
       const t = (i * 1000) / fps;
-      const c = plan.colorAt(Math.max(0, t - 200));
+      const c = p.colorAt(Math.max(0, t - 200));
       const reg = (gain: number) => [120 + resp * gain * (c[0] - 150) + r() * 0.3, 120 + resp * gain * (c[1] - 150) + r() * 0.3, 120 + resp * gain * (c[2] - 150) + r() * 0.3];
       return frame(t, {}, { features: features({ regions: [reg(1), reg(0.9), reg(0.8), reg(1.1), reg(0.7), reg(0.6)] }) });
     });
@@ -40,11 +44,12 @@ describe('SceneLock', () => {
     expect(e.evidence.state).toBe('UNKNOWN');
   });
   it('does not PASS a response recorded for a different (stale) plan', () => {
-    const other = new SceneLockPlan(6);
-    const frames = sim(0.1).map((f) => f);
-    const e = new SceneLockEngine().evaluate(other, 0, frames);
-    // different random plan: with 6 colours each step coincidence is unlikely; allow rare equal plans
-    if (JSON.stringify(other.steps) !== JSON.stringify(plan.steps)) expect(e.evidence.state).not.toBe('PASS');
+    // seeded plans: fully deterministic, guaranteed different sequences
+    const pA = new SceneLockPlan(6, fixedRng(11));
+    const pB = new SceneLockPlan(6, fixedRng(99));
+    expect(JSON.stringify(pB.steps)).not.toBe(JSON.stringify(pA.steps));
+    const e = new SceneLockEngine().evaluate(pB, 0, sim(0.1, 15, pA));
+    expect(e.evidence.state).not.toBe('PASS');
   });
   it('FAIL when illumination moves opposite to the displayed colours', () => {
     expect(new SceneLockEngine().evaluate(plan, 0, sim(-0.1)).evidence.state).toBe('FAIL');
