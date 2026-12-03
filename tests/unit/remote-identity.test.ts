@@ -60,7 +60,7 @@ describe('RemoteIdentityModel', () => {
     w.postMessage = () => {}; // never answers
     const m = new RemoteIdentityModel(() => w, 'sface');
     const p = m.embed(face());
-    w.onerror?.(new ErrorEvent('error'));
+    w.onerror?.({} as ErrorEvent);
     await expect(p).rejects.toThrow('crashed');
     expect(m.ready).toBe(false);
   });
