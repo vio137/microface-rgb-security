@@ -69,7 +69,7 @@ export class StudentModel {
     this.sess = sess; this.ort = ort; this.inName = inName;
   }
 
-  /** IdentityModel-compatible adapter: embed via the 512-d head. */
+  /** IdentityModel-compatible adapter: embed via the 128-d head. */
   async embed(face: ImageData): Promise<Float32Array> {
     return (await this.run(face)).emb;
   }
