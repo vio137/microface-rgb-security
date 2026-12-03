@@ -68,4 +68,4 @@ export interface FrameFeatures {
 export type Profile = 'STANDARD' | 'HIGH' | 'MAXIMUM';
 
 export type ChallengeAction =
-  | 'turn_left' | 'turn_right' | 'look_up' | 'tilt_head' | 'close_eyes' | 'smile' | 'raise_brows';
+  | 'turn_left' | 'turn_right' | 'look_up' | 'tilt_head' | 'smile' | 'raise_brows';

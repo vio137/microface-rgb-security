@@ -1,7 +1,7 @@
 import type { ChallengeAction, Evidence, FrameSample } from '../core/types';
 import { evidence, unknown } from '../core/types';
 import { median } from '../core/util';
-import { blinkLevel, browLevel, pitchIndex, rollDeg, smileLevel, yawIndex } from '../face/landmarks';
+import { browLevel, pitchIndex, rollDeg, smileLevel, yawIndex } from '../face/landmarks';
 import { ChallengeSession } from './challenge';
 
 /** Thresholds are uncalibrated starting values: see docs/VALIDATION.md. */
@@ -26,7 +26,6 @@ export function actionLevel(action: ChallengeAction, f: FrameSample, b: Baseline
     case 'turn_right': return -(p.yaw - b.yaw) / THRESH.yaw;
     case 'look_up': return -(p.pitch - b.pitch) / THRESH.pitch;
     case 'tilt_head': return Math.abs(p.roll - b.roll) / THRESH.roll;
-    case 'close_eyes': return blinkLevel(f.blend, f.lm) / THRESH.blink;
     case 'smile': return smileLevel(f.blend) / THRESH.smile;
     case 'raise_brows': return browLevel(f.blend) / THRESH.brow;
   }
@@ -127,7 +126,7 @@ export class ActiveLivenessEngine {
     if (s.phase === 'holding') {
       if (lvl >= 1) {
         s.holdFrames++;
-        const needMs = (ch.action === 'close_eyes' ? 250 : 120) * (s.coarse ? 2 : 1);
+        const needMs = 120 * (s.coarse ? 2 : 1);
         if (s.holdFrames >= (s.coarse ? 3 : 2) && now - (s.holdStart ?? now) >= needMs) {
           const r = this.session.complete(this.session.nonce, ch.seq, ch.action, now);
           if (!r.ok) { this.fail(ch.seq, ch.action, r.reason); return; }

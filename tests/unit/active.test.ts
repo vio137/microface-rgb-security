@@ -10,7 +10,6 @@ const target = (a: ChallengeAction, k: number): FaceOpts => {
     case 'turn_right': return { yaw: -28 * k };
     case 'look_up': return { pitch: 18 * k };
     case 'tilt_head': return { roll: 25 * k };
-    case 'close_eyes': return { blink: 0.05 + 0.9 * k };
     case 'smile': return { smile: 0.02 + 0.9 * k };
     case 'raise_brows': return { brow: 0.05 + 0.9 * k };
   }

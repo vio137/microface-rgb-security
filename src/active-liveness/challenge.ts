@@ -2,7 +2,7 @@ import type { ChallengeAction } from '../core/types';
 import { secureInt, secureNonce } from '../core/util';
 
 export const ACTION_POOL: ChallengeAction[] = [
-  'turn_left', 'turn_right', 'look_up', 'tilt_head', 'close_eyes', 'smile', 'raise_brows'
+  'turn_left', 'turn_right', 'look_up', 'tilt_head', 'smile', 'raise_brows'
 ];
 
 export const ACTION_TEXT: Record<ChallengeAction, string> = {
@@ -10,7 +10,6 @@ export const ACTION_TEXT: Record<ChallengeAction, string> = {
   turn_right: 'Turn your head to your right',
   look_up: 'Tilt your chin up',
   tilt_head: 'Tilt your head to one side',
-  close_eyes: 'Close your eyes for a moment',
   smile: 'Smile',
   raise_brows: 'Raise your eyebrows'
 };
