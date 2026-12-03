@@ -6,6 +6,7 @@ import { LandmarkEngine } from '../face/landmarker';
 import { IdentityEngine } from '../identity/engine';
 import { IdentityRegistry, type PersonRecord } from '../identity/registry';
 import { SFaceModel } from '../identity/sface';
+import { StudentModel } from '../identity/student';
 import type { RiskInput } from '../risk/engine';
 import { REQUIRED } from '../risk/engine';
 import { assertPasskey, hasPasskey, registerPasskey, removePasskey, webauthnSupported } from '../security/webauthn';
@@ -23,7 +24,9 @@ const registry = new IdentityRegistry(storage, kv);
 if ('serviceWorker' in navigator && import.meta.env.PROD) {
   navigator.serviceWorker.register(`${import.meta.env.BASE_URL}sw.js`).catch(() => {});
 }
-const model = new SFaceModel();
+// Experimental: the distilled six-head student replaces SFace when mf.student=1 AND it has passed
+// the LFW ship bar (docs/MODEL_CARD.md). Default stays SFace.
+const model = localStorage.getItem('mf.student') === '1' ? new StudentModel() : new SFaceModel();
 const identity = new IdentityEngine();
 const perf = new PerfStats();
 const lmk = new LandmarkEngine();

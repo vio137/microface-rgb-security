@@ -69,6 +69,11 @@ export class StudentModel {
     this.sess = sess; this.ort = ort; this.inName = inName;
   }
 
+  /** IdentityModel-compatible adapter: embed via the 512-d head. */
+  async embed(face: ImageData): Promise<Float32Array> {
+    return (await this.run(face)).emb;
+  }
+
   async run(face: ImageData): Promise<StudentOutputs> {
     if (!this.sess || !this.ort) throw new Error('student model not loaded');
     if (face.width !== 112 || face.height !== 112) throw new Error('expected a 112x112 face crop');
