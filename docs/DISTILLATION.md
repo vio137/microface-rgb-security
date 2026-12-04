@@ -57,3 +57,14 @@ student only behind the `mf.student=1` flag; SFace + MediaPipe stay the default 
 - MiniFASNet pretrained weights have an unconfirmed license (unanswered upstream issue);
   recorded in the model card.
 - No webcam exists in the build environment; no real-person validation is possible here.
+
+## Depth labeling: time-boxed subset vs the full 15-part run
+
+The depth teacher (Depth Anything V2 Small) runs at 518x518 on a free Colab CPU. Measured: part 0 (4096 images)
+took more than 80 minutes, so the full 59000-image job (15 parts of 4096) projects to well over 17 hours.
+Decision (owner-approved): time-box depth labeling to roughly 2.3 hours of wall time, keep whatever parts have been
+saved (same seeded scheme, same part boundaries), and train the depth head on that subset only. Rows without a
+depth label are masked out of the depth loss; the other seven heads train on their full data.
+The depth-head validation numbers come from on-the-fly teacher labels for a sampled subset of validation images.
+To run the full job instead: leave cell 5b running to completion (it resumes from labels_depth/*.npz and Drive).
+Depth head quality with the subset is reported as measured, not assumed to match a full run.
