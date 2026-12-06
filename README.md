@@ -23,12 +23,16 @@ npm run dev        # fetches model + wasm, starts Vite
 npm test
 npm run build      # typecheck, build, size report (fails if initial gzip > 300 KB)
 ```
-Model and wasm are fetched at build time and are not committed.
+Model and wasm are fetched at build time into `public/models`. The exact model binaries are also vendored in `models/` (see below).
 
 ## Test with a webcam
 Open the live URL over HTTPS, go to Camera, allow the camera, follow the prompted challenges. Use Lab for the 8 manual scenarios (live, photo, screen replay, covered camera, etc.) and export JSON.
 
 ## Shipped models and research model
+Model binaries live in `models/`:
+- `models/face_recognition_sface_2021dec_int8.onnx` (9.9 MB): the shipped SFace int8 identity model from [OpenCV Zoo](https://github.com/opencv/opencv_zoo/tree/main/models/face_recognition_sface), Apache-2.0, byte-identical to the build-time download (sha256 `2b0e941e6f16cc048c20aee0c8e31f569118f65d702914540f7bfdc14048d78a`).
+- `models/student3_int8.onnx` (3.3 MB): the research-only distilled student. Identity is at chance level (LFW about 50.5-51.0%), so it is not shipped and not used by the app. See docs/MODEL_CARD.md.
+
 **Shipped identity model: SFace** (int8, 128-d), 98.4% best accuracy on the stated 1,000-pair LFW test (docs/VALIDATION.md). MediaPipe Face Landmarker supplies landmarks.
 
 **Research only, not used by the app:** `distill/` holds notebooks for a small distilled multi-head student (MobileNetV3-Small, FairFace, distilled from SFace, MediaPipe, YuNet, MiniFASNet, Depth Anything V2 Small). Measured result: identity at chance level (LFW about 50.5-51.0%), anti-spoof AUC 0.51 (chance), depth weak. It does not meet the ship rule, so it is not shipped and the `mf.student=1` flag should not be used. A second GPU training run was not completed. Anti-spoof and depth outputs are experimental, with no real-attack validation. See docs/MODEL_CARD.md.
