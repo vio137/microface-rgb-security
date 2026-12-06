@@ -1,7 +1,9 @@
 # MicroFace Student - Model Card
 
-Status: TRAINING IN PROGRESS. Every number marked TBD is filled from the notebook's own eval
-cells before the weights ship. Nothing here is aspirational.
+Status: RESEARCH ONLY. NOT SHIPPED. The student did not meet the ship rule. The app uses SFace
+(98.4% best accuracy on 1,000 LFW pairs) for identity. Pad and depth outputs are experimental and
+have no real-attack validation. The GPU training run 2 was not completed. The table below is
+the design; the measured results section holds what was actually observed.
 
 ## Overview
 
@@ -46,22 +48,22 @@ self-supervised signals. It is designed to replace the two shipped models
 
 ## Measured results
 
-Filled after training completes. Baselines for comparison: SFace teacher LFW 98.4% best
+Observed results from the distilled student (run 1, as recorded in the project notes; not re-run for this edit). Baselines for comparison: SFace teacher LFW 98.4% best
 (500 same + 500 impostor pairs, zero false accepts at threshold 0.40); baseline 2-head student.
 
 | Metric | Baseline student | Six-head student |
 | --- | --- | --- |
-| LFW best acc (plain / flip-TTA / 4-frame avg) | TBD | TBD |
+| LFW best acc | n/a | about 50.5-51.0% (chance) |
 | Val emb cosine vs teacher | TBD | TBD |
 | Val landmark err | TBD | TBD |
-| pad AUC (synthetic val spoofs) | n/a | TBD |
+| pad AUC (synthetic val spoofs) | n/a | 0.51 (chance) |
 | det mean IoU / obj AUC | n/a | TBD |
 | qual Spearman | n/a | TBD |
 | attr per-dim correlation | n/a | TBD |
 | occ per-region accuracy | n/a | TBD |
-| depth teacher corr / flatness AUC | n/a | TBD |
+| depth teacher corr / flatness AUC | n/a | weak (250 depth labels); not usable |
 
-Ship rule: a head ships only if it measures no worse than its baseline.
+Other rows remain TBD (not measured). Ship rule: a head ships only if it measures no worse than its baseline. None did, so none ships.
 
 ## Licenses and provenance
 
